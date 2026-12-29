@@ -12,5 +12,5 @@ license: MIT
 
 dependencies:
   kino-pcm:
-    github: garnet-engine/kino-pcm
+    github: kino-cr/kino-pcm
     branch: main
