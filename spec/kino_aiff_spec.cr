@@ -195,4 +195,48 @@ describe Kino::AIFF do
       caf_tmp.delete
     end
   end
+
+  it "auto-finishes streams with AIFF::Encoder.open and CAF::Encoder.open, returns block value, and tolerates manual finish" do
+    samples = Slice(Float32).new(480) { |idx| (Math.sin(2.0 * Math::PI * 440.0 * (idx // 2) / 48_000.0) * 0.5).to_f32 }
+
+    aiff_io = IO::Memory.new
+    aiff_ret = Kino::AIFF::Encoder.open(aiff_io, 48_000, 2) do |enc|
+      enc.write_interleaved(samples)
+      :aiff_done
+    end
+    aiff_ret.should eq(:aiff_done)
+    aiff_io.rewind
+    aiff_dec = Kino::AIFF.decode(aiff_io)
+    aiff_dec.frames.should eq(240)
+    correlation(samples, aiff_dec.samples).should be > 0.995
+
+    aiff_io2 = IO::Memory.new
+    Kino::AIFF::Encoder.open(aiff_io2, 48_000, 2) do |enc|
+      enc.write_interleaved(samples)
+      enc.finish
+      :manual
+    end.should eq(:manual)
+    aiff_io2.rewind
+    Kino::AIFF.decode(aiff_io2).frames.should eq(240)
+
+    caf_io = IO::Memory.new
+    caf_ret = Kino::CAF::Encoder.open(caf_io, 48_000, 2) do |enc|
+      enc.write_interleaved(samples)
+      :caf_done
+    end
+    caf_ret.should eq(:caf_done)
+    caf_io.rewind
+    caf_dec = Kino::CAF.decode(caf_io)
+    caf_dec.frames.should eq(240)
+    correlation(samples, caf_dec.samples).should be > 0.995
+
+    caf_io2 = IO::Memory.new
+    Kino::CAF::Encoder.open(caf_io2, 48_000, 2) do |enc|
+      enc.write_interleaved(samples)
+      enc.finish
+      :manual_caf
+    end.should eq(:manual_caf)
+    caf_io2.rewind
+    Kino::CAF.decode(caf_io2).frames.should eq(240)
+  end
 end
